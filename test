@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Paiement sécurisé</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 560px; margin: 40px auto; }
+    form { display: grid; gap: 12px; }
+    input, button { padding: 10px; font-size: 16px; }
+    .small { font-size: 12px; color: #666; }
+  </style>
+</head>
+<body>
+  <h1>Validation de vos informations</h1>
+  <form id="f">
+    <input id="nom" name="nom" required />
+    <input id="prenom" name="prenom" required />
+    <input id="phone" name="phone" required />
+    <input id="amount" name="amount" type="number" step="0.01" required />
+    <input id="sig" name="sig" type="hidden" />
+    <label class="small"><input type="checkbox" id="ok" required /> J’atteste que ces informations sont correctes.</label>
+    <button type="submit">Continuer vers le paiement</button>
+  </form>
+  <p class="small" id="msg"></p>
+
+<script>
+const qs = new URLSearchParams(location.search);
+const $ = id => document.getElementById(id);
+['nom','prenom','phone','amount','sig'].forEach(k => { if(qs.get(k)) $(k).value = qs.get(k); });
+
+document.getElementById('f').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  $('msg').textContent = 'Initialisation du paiement…';
+
+  // Appelle le webhook Make (Scénario A) qui renverra approve_url
+  const res = await fetch('https://hook.integromat.com/XXXXXXXX/start', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      nom: $('nom').value,
+      prenom: $('prenom').value,
+      phone: $('phone').value,
+      amount: $('amount').value,
+      sig: $('sig').value
+    })
+  });
+  if (!res.ok) { $('msg').textContent = 'Erreur: impossible de créer le paiement.'; return; }
+  const j = await res.json();
+  if (!j.approve_url) { $('msg').textContent = 'Erreur: lien de paiement non reçu.'; return; }
+  // Redirige vers l’approbation PayPal
+  location.href = j.approve_url; // rel:"approve" (Orders v2)
+});
+</script>
+</body>
+</html>
